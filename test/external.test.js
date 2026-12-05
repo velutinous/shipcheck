@@ -80,11 +80,13 @@ test("no outside links means no requests and no findings", async () => {
 test("the full scan includes outside links in the score, and respects ignore", async () => {
   const dir = mkdtempSync(join(tmpdir(), "shipcheck-ext-"));
   writeFileSync(join(dir, "index.html"), page({ body: `<h1>H</h1><a href="${origin}/gone">gone</a>` }));
-  const result = await scanWithExternal(dir);
+  // The fixture links to the loopback test server, which checkDevUrls rightly flags;
+  // ignore it here so this test stays about external-link behavior.
+  const result = await scanWithExternal(dir, { ignore: ["dev-url"] });
   assert.equal(result.externalLinks, 1);
   assert.ok(result.findings.some((f) => f.id === "broken-external-link"));
   assert.equal(result.verdict, "Ready after small fixes");
-  const ignored = await scanWithExternal(dir, { ignore: ["broken-external-link"] });
+  const ignored = await scanWithExternal(dir, { ignore: ["dev-url", "broken-external-link"] });
   assert.ok(!ignored.findings.some((f) => f.id === "broken-external-link"));
   assert.ok(ignored.points > result.points);
 

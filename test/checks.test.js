@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runChecks, score, resolveLink, checkLinks, OUTSIDE } from "../lib/checks.js";
+import { runChecks, score, resolveLink, checkLinks, checkDevUrls, OUTSIDE } from "../lib/checks.js";
 import { site, page, clean } from "./helpers.js";
 
 const ids = (s, options) => runChecks(s, options).map((f) => f.id);
@@ -161,4 +161,48 @@ test("sites served from a subfolder", () => {
   assert.equal(found.length, 1);
   assert.match(found[0].where, /\/repo\/gone\//);
   assert.doesNotMatch(found[0].where, /blog|about/);
+});
+
+test("development URLs left in shipped files", () => {
+  // Clean site with only public hosts is fine, including the reserved .test TLD and CDNs.
+  assert.deepEqual(checkDevUrls(clean()), []);
+  assert.deepEqual(
+    checkDevUrls(site({ "app.js": 'fetch("https://api.example.com/v1")', "a.css": "a{background:url(//cdn.example.com/x.png)}" })),
+    [],
+  );
+
+  // Local and private hosts can never work on a public site.
+  const found = (text, name = "app.js") => {
+    const f = checkDevUrls(site({ [name]: text }));
+    return f.length ? f[0] : null;
+  };
+  assert.ok(found('const API = "http://localhost:3000/api";'), "localhost");
+  assert.ok(found("fetch('https://127.0.0.1/data')"), "loopback IP");
+  assert.ok(found('img.src = "//0.0.0.0:8080/a.png"'), "0.0.0.0 protocol-relative");
+  assert.ok(found("ws://api.local/socket"), "*.local");
+  assert.ok(found('"http://192.168.1.50/admin"'), "private IPv4 192.168");
+  assert.ok(found('"http://10.0.0.5/x"'), "private IPv4 10.x");
+  assert.ok(found('"http://172.16.4.4/x"'), "private IPv4 172.16-31");
+  assert.ok(found("url(http://[::1]:5173/style.css)"), "IPv6 loopback");
+
+  // Public look-alikes must NOT be flagged.
+  assert.equal(found('"https://172.15.0.1/x"'), null, "172.15 is public");
+  assert.equal(found('"https://172.32.0.1/x"'), null, "172.32 is public");
+  assert.equal(found('"https://dev.to/article"'), null, "dev.to is a real site, not a dev host");
+  assert.equal(found('"https://notlocalhost.com/x"'), null, "substring is not a match");
+  assert.equal(found("// just a code comment about servers"), null, "prose in a comment is not a URL");
+
+  // Reports each offending host once per file, high severity.
+  const f = checkDevUrls(site({
+    "config.js": 'const A="http://localhost:3000";const B="http://localhost:3000/x";const C="ws://10.1.2.3/live";',
+    "index.html": page({ body: '<h1>H</h1><a href="http://127.0.0.1:8080/">Admin</a>' }),
+  }));
+  assert.equal(f.length, 1);
+  assert.equal(f[0].id, "dev-url");
+  assert.equal(f[0].severity, "high");
+  assert.match(f[0].where, /config\.js/);
+  assert.match(f[0].where, /index\.html/);
+  assert.match(f[0].where, /localhost/);
+  // one page listed once even with a repeated host
+  assert.equal((f[0].where.match(/localhost/g) || []).length, 1);
 });

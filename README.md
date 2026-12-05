@@ -18,7 +18,7 @@
 
 ## Why
 
-Most launch-day embarrassments are small and avoidable: a link that goes nowhere, "lorem ipsum" on the pricing page, a `noindex` tag left over from staging, an API key sitting in a public script. They get through because nobody checks the finished build, only the source.
+Most launch-day embarrassments are small and avoidable: a link that goes nowhere, "lorem ipsum" on the pricing page, a `noindex` tag left over from staging, an API call still pointing at `localhost`, an API key sitting in a public script. They get through because nobody checks the finished build, only the source.
 
 shipcheck reads the folder you are about to publish, exactly as visitors will get it, and tells you what is wrong in plain English. It works with any static site: Astro, Eleventy, Hugo, Next.js export, Vite, or plain HTML.
 
@@ -74,6 +74,7 @@ One self-contained file with the verdict, the grade and every fix. Send it to a 
 | **Links** | `broken-link` Links, images, scripts and stylesheets that point at files that are not there | high |
 | | `broken-external-link` Links to other websites that are gone. Only with `--external` | medium |
 | | `dead-link` Links with `href="#"` or no address | low |
+| **Config** | `dev-url` `localhost`, `127.0.0.1`, `*.local` or a private-network address left in the shipped files | high |
 | **Secrets** | `leaked-secret` AWS, GitHub, Anthropic, OpenAI, Stripe and Slack keys, and private keys, in any public file | high |
 | | `private-file` `.env`, `.git/`, database dumps, key files and backups in the build | high |
 | | `source-maps` Source maps that expose your original code | info |
