@@ -8,6 +8,10 @@
 </p>
 
 <p align="center">
+  <a href="https://velutinous.github.io/shipcheck/demo/"><b>Try the live demo →</b></a> — paste a page and watch the checks run in your browser.
+</p>
+
+<p align="center">
   <a href="https://github.com/velutinous/shipcheck/actions/workflows/test.yml"><img src="https://github.com/velutinous/shipcheck/actions/workflows/test.yml/badge.svg" alt="Tests" /></a>
   <img src="https://img.shields.io/badge/dependencies-0-2CB67D" alt="Zero dependencies" />
   <img src="https://img.shields.io/badge/license-MIT-7F5AF0" alt="MIT license" />

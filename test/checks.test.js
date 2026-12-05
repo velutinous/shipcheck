@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runChecks, score, resolveLink, checkLinks, checkDevUrls, OUTSIDE } from "../lib/checks.js";
+import { runChecks, score, resolveLink, checkLinks, checkDevUrls, checkPage, OUTSIDE } from "../lib/checks.js";
 import { site, page, clean } from "./helpers.js";
 
 const ids = (s, options) => runChecks(s, options).map((f) => f.id);
@@ -205,4 +205,30 @@ test("development URLs left in shipped files", () => {
   assert.match(f[0].where, /localhost/);
   // one page listed once even with a repeated host
   assert.equal((f[0].where.match(/localhost/g) || []).length, 1);
+});
+
+test("checkPage runs the page-level checks on a single pasted page", () => {
+  const ids = (html) => checkPage(html).map((f) => f.id);
+
+  // A messy page trips several page-level checks, worst first.
+  const messy = '<html><head><script src="http://localhost:3000/dev.js"></script></head><body><img src="a.png"><p>Lorem ipsum goes here.</p></body></html>';
+  const found = ids(messy);
+  assert.ok(found.includes("dev-url"), "localhost script");
+  assert.ok(found.includes("no-title"), "no title");
+  assert.ok(found.includes("no-viewport"), "no viewport");
+  assert.ok(found.includes("no-lang"), "no lang");
+  assert.ok(found.includes("img-no-alt"), "image without alt");
+  assert.ok(found.includes("placeholder-text"), "lorem ipsum");
+  assert.equal(checkPage(messy)[0].severity, "high", "most serious first");
+
+  // Site-level checks that one page cannot judge must never fire here.
+  const page1 = page({ body: '<h1>Hi</h1>', head: '<meta property="og:title" content="t"><meta property="og:description" content="d"><meta property="og:image" content="https://x.test/a.png">' });
+  const clean = ids(page1);
+  for (const id of ["no-favicon", "no-404", "no-sitemap", "heavy-image", "source-maps", "private-file", "broken-link"]) {
+    assert.ok(!clean.includes(id), `${id} is site-level and should not fire on one page`);
+  }
+  assert.deepEqual(clean, [], "a sound page has no page-level findings");
+
+  // A leaked key inside an inline script is still caught.
+  assert.ok(ids('<html lang="en"><head><title>T</title><meta name="viewport" content="x"></head><body><h1>H</h1><script>const k="sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWX";</script></body></html>').includes("leaked-secret"));
 });

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shipcheck demo — check a page before you ship it</title>
+<meta name="description" content="Paste an HTML page and shipcheck runs its pre-launch checks live in your browser — the same zero-dependency code the Node tests check.">
+<meta property="og:title" content="shipcheck: is this page ready to ship?">
+<meta property="og:description" content="Paste a page and see the pre-launch checks run live — broken basics, dev URLs, missing SEO, accessibility and more.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://velutinous.github.io/shipcheck/social.png">
+<meta property="og:url" content="https://velutinous.github.io/shipcheck/demo/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --bg:#0e0e14; --fg:#f4f4f6; --muted:#9a9aa8; --card:#15151d; --card2:#1b1b26;
+    --line:#2a2a3a; --purple:#7F5AF0; --green:#2CB67D;
+    --high:#E5484D; --medium:#E0A93B; --low:#7F5AF0; --info:#9a9aa8;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+    font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background-image:radial-gradient(60rem 40rem at 10% -10%, rgba(127,90,240,.18), transparent 60%),
+                     radial-gradient(60rem 40rem at 110% 10%, rgba(44,182,125,.15), transparent 55%); }
+  .wrap { max-width:1060px; margin:0 auto; padding:54px 22px 80px; }
+  h1 { font-size:clamp(30px,5vw,46px); font-weight:800; letter-spacing:-1.3px; margin:0 0 14px; }
+  h1 .g { background:linear-gradient(100deg,var(--purple),var(--green)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .lede { color:var(--muted); font-size:18px; max-width:68ch; margin:0 0 34px; }
+  .lede a { color:var(--purple); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  @media (max-width:860px){ .grid { grid-template-columns:1fr; } }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .label { font-size:13px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-bottom:12px; }
+  textarea { width:100%; min-height:420px; resize:vertical; background:#0b0b11; color:#e8e8ef;
+    border:1px solid var(--line); border-radius:11px; padding:14px;
+    font:13px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace; tab-size:2; }
+  textarea:focus { outline:2px solid var(--purple); outline-offset:1px; }
+  .verdict { display:flex; align-items:center; gap:18px; padding:4px 2px 18px; border-bottom:1px solid var(--line); margin-bottom:18px; }
+  .grade { width:76px; height:76px; border-radius:50%; border:5px solid var(--green); color:var(--green);
+    display:grid; place-items:center; font-size:34px; font-weight:800; flex:none; }
+  .verdict h2 { margin:0 0 3px; font-size:21px; }
+  .verdict p { margin:0; color:var(--muted); font-size:14px; }
+  .counts { display:flex; gap:8px; flex-wrap:wrap; margin-top:9px; }
+  .pill { font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+  .pill b { color:var(--fg); }
+  ul.findings { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:12px; }
+  .finding { background:var(--card2); border:1px solid var(--line); border-left-width:4px; border-radius:11px; padding:13px 15px; }
+  .finding.high { border-left-color:var(--high); }
+  .finding.medium { border-left-color:var(--medium); }
+  .finding.low { border-left-color:var(--low); }
+  .finding.info { border-left-color:var(--info); }
+  .finding .top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .badge { font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:3px 8px; border-radius:6px; color:#0b0b11; }
+  .badge.high { background:var(--high); color:#fff; }
+  .badge.medium { background:var(--medium); }
+  .badge.low { background:var(--low); color:#fff; }
+  .badge.info { background:var(--info); }
+  .finding h3 { margin:0; font-size:15.5px; font-weight:650; flex:1; }
+  .finding code.id { font-size:12px; color:var(--muted); }
+  .finding .where { font-size:13.5px; color:#cfcfe0; margin:8px 0 0; word-break:break-word; }
+  .finding .fix { font-size:13.5px; color:var(--muted); margin:6px 0 0; }
+  .allclear { text-align:center; color:var(--green); font-weight:600; padding:22px 0; }
+  .note { color:var(--muted); font-size:13.5px; margin-top:20px; line-height:1.55; }
+  footer { color:var(--muted); font-size:14px; margin-top:40px; text-align:center; }
+  footer a { color:var(--purple); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Is this page <span class="g">ready to ship?</span></h1>
+  <p class="lede">Paste an HTML page below and shipcheck runs its pre-launch checks live, right here in your browser — no upload, nothing leaves the page. It flags the launch-day basics: broken titles and meta tags, <strong>development URLs left in the code</strong>, missing accessibility, placeholder text, exposed keys and more. <a href="https://github.com/velutinous/shipcheck">See the project</a>.</p>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="label">Your page</div>
+      <textarea id="src" spellcheck="false" aria-label="HTML to check"></textarea>
+    </div>
+    <div class="panel">
+      <div class="label">Report</div>
+      <div id="report"></div>
+    </div>
+  </div>
+
+  <p class="note"><strong>Heads up:</strong> this demo checks one page in the browser. The <a href="https://github.com/velutinous/shipcheck">command-line tool and GitHub Action</a> check your whole build folder, so they also catch broken links between pages, missing files, oversized images and secrets hidden in your JavaScript — things a single page can't show.</p>
+
+  <footer>Powered by <a href="https://github.com/velutinous/shipcheck">shipcheck</a>. The checks here are the exact <code>lib/</code> code the Node tests verify, running unchanged in your browser.</footer>
+</div>
+
+<script type="module">
+  import { checkPage, score } from "../lib/checks.js";
+
+  const GRADE_COLOR = { A:"#2CB67D", B:"#2CB67D", C:"#E0A93B", D:"#E8703A", F:"#E5484D" };
+  const LABEL = { high:"High", medium:"Medium", low:"Low", info:"Info" };
+  const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+  const sample = `<!doctype html>
+<html>
+<head>
+  <title></title>
+  <script src="http://localhost:3000/bundle.js"><\/script>
+  <link rel="stylesheet" href="http://cdn.insecure.test/app.css">
+</head>
+<body>
+  <img src="/hero.jpg">
+  <h1>Welcome</h1>
+  <h1>Our Company</h1>
+  <p>Lorem ipsum dolor sit amet. TODO: write the real copy.</p>
+  <form>
+    <input type="email" placeholder="Email">
+  </form>
+  <a href="#">Read more</a>
+</body>
+</html>`;
+
+  const el = document.getElementById("src");
+  const out = document.getElementById("report");
+  el.value = sample;
+
+  function render() {
+    const findings = checkPage(el.value);
+    const s = score(findings);
+    const color = GRADE_COLOR[s.grade] || "#7F5AF0";
+    const counts = ["high","medium","low","info"]
+      .map((l) => ({ l, n: findings.filter((f) => f.severity === l).length }))
+      .filter((c) => c.n)
+      .map((c) => `<span class="pill"><b>${c.n}</b> ${LABEL[c.l]}</span>`).join("");
+
+    const items = findings.length
+      ? `<ul class="findings">${findings.map((f) => `
+          <li class="finding ${f.severity}">
+            <div class="top">
+              <span class="badge ${f.severity}">${LABEL[f.severity]}</span>
+              <h3>${esc(f.title)}</h3>
+              <code class="id">${esc(f.id)}</code>
+            </div>
+            ${f.where ? `<p class="where">${esc(f.where)}</p>` : ""}
+            <p class="fix">${esc(f.fix)}</p>
+          </li>`).join("")}</ul>`
+      : `<p class="allclear">✓ No page-level problems found. Looks ready.</p>`;
+
+    out.innerHTML = `
+      <div class="verdict">
+        <div class="grade" style="border-color:${color};color:${color}">${s.grade}</div>
+        <div>
+          <h2>${esc(s.verdict)}</h2>
+          <p>${s.points} / 100</p>
+          <div class="counts">${counts || '<span class="pill">No findings</span>'}</div>
+        </div>
+      </div>
+      ${items}`;
+  }
+
+  el.addEventListener("input", render);
+  render();
+</script>
+</body>
+</html>
