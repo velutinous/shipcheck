@@ -15,6 +15,9 @@ inputs:
   ignore:
     description: Comma-separated check ids to skip.
     default: ""
+  base:
+    description: The path the site is served from when it is not the domain root, for example /my-repo/ on GitHub Pages.
+    default: ""
 
 outputs:
   grade:
@@ -33,4 +36,5 @@ runs:
         SHIPCHECK_FOLDER: ${{ inputs.folder }}
         SHIPCHECK_FAIL_ON: ${{ inputs.fail-on }}
         SHIPCHECK_IGNORE: ${{ inputs.ignore }}
+        SHIPCHECK_BASE: ${{ inputs.base }}
       run: node "$GITHUB_ACTION_PATH/scripts/action.js"

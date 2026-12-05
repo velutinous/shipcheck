@@ -5,7 +5,7 @@ import { renderHtml } from "../lib/report.js";
 
 const args = process.argv.slice(2);
 const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
-const valueFlags = new Set(["--fail-on", "--ignore", "--html"]);
+const valueFlags = new Set(["--fail-on", "--ignore", "--html", "--base"]);
 const target = args.find((a, i) => !a.startsWith("-") && !valueFlags.has(args[i - 1]));
 
 const HELP = `shipcheck: is this website ready to launch?
@@ -19,6 +19,8 @@ Options
   --json              Print the result as JSON.
   --html <file>       Also save a shareable HTML report to this file.
   --fail-on <level>   Exit with code 1 at this level or worse: high (default), medium, low, none.
+  --base <path>       The path the site is served from, when it is not the domain root.
+                      For https://name.github.io/my-repo/ use --base /my-repo/
   --ignore <ids>      Comma-separated check ids to skip, such as no-sitemap,source-maps.
   -h, --help          Show this help.
 `;
@@ -42,7 +44,7 @@ const GRADE = { A: "1;32", B: "32", C: "33", D: "31", F: "1;31" };
 
 let result;
 try {
-  result = scan(target, { ignore: (value("--ignore") || "").split(",").map((s) => s.trim()).filter(Boolean) });
+  result = scan(target, { base: value("--base"), ignore: (value("--ignore") || "").split(",").map((s) => s.trim()).filter(Boolean) });
 } catch (error) {
   console.error(`shipcheck: ${error.message}`);
   process.exit(2);

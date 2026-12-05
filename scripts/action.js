@@ -42,7 +42,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   if (!folder) fail("The folder input is required.");
   if (!["none", ...LEVELS].includes(failOn)) fail(`Unknown fail-on level "${failOn}". Use high, medium, low or none.`);
   try {
-    const result = scan(folder, { ignore });
+    const result = scan(folder, { ignore, base: process.env.SHIPCHECK_BASE || "" });
     console.log(`${result.verdict}: grade ${result.grade} (${result.points}/100), ${result.findings.length} findings`);
     for (const f of result.findings) console.log(`  ${f.severity.toUpperCase().padEnd(6)} ${f.title}: ${f.where}`);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(result));

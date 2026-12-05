@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runChecks, score, resolveLink } from "../lib/checks.js";
+import { runChecks, score, resolveLink, checkLinks, OUTSIDE } from "../lib/checks.js";
 import { site, page, clean } from "./helpers.js";
 
 const ids = (s, options) => runChecks(s, options).map((f) => f.id);
@@ -143,4 +143,22 @@ test("verdicts", () => {
   assert.equal(score(make("medium", "low")).verdict, "Ready after small fixes");
   assert.equal(score(make("high")).verdict, "Not ready");
   assert.equal(score(make("high", "high", "high", "high", "high")).grade, "F");
+});
+
+test("sites served from a subfolder", () => {
+  const s = site({ "index.html": page(), "about/index.html": page({ title: "About" }), "logo.svg": "<svg/>" });
+  assert.equal(resolveLink(s, "index.html", "/repo/about/", "/repo/"), "about/index.html");
+  assert.equal(resolveLink(s, "about/index.html", "/repo", "repo"), "index.html");
+  assert.equal(resolveLink(s, "index.html", "/repo/logo.svg?v=2", "repo"), "logo.svg");
+  assert.equal(resolveLink(s, "index.html", "/repo/missing.html", "repo"), null);
+  assert.equal(resolveLink(s, "index.html", "/other-app/", "repo"), OUTSIDE);
+  assert.equal(resolveLink(s, "index.html", "/repository/", "repo"), OUTSIDE, "a longer name is not the base");
+  assert.equal(resolveLink(s, "index.html", "about/", "repo"), "about/index.html", "relative links are unchanged");
+  assert.equal(resolveLink(s, "index.html", "/repo/about/"), null, "without a base it is a missing folder");
+
+  const linked = site({ "index.html": page({ body: '<h1>H</h1><a href="/repo/about/">About</a><a href="/repo/gone/">Gone</a><a href="/blog/">Blog</a>' }), "about/index.html": page({ title: "About" }) });
+  const found = checkLinks(linked, "/repo/");
+  assert.equal(found.length, 1);
+  assert.match(found[0].where, /\/repo\/gone\//);
+  assert.doesNotMatch(found[0].where, /blog|about/);
 });

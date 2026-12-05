@@ -110,8 +110,11 @@ shipcheck <folder> [options]
   --json              Print the result as JSON.
   --html <file>       Also save a shareable HTML report to this file.
   --fail-on <level>   Exit with code 1 at this level or worse: high (default), medium, low, none.
+  --base <path>       The path the site is served from, when it is not the domain root.
   --ignore <ids>      Comma-separated check ids to skip, such as no-sitemap,source-maps.
 ```
+
+**Sites in a subfolder.** A GitHub Pages project site lives at `https://name.github.io/my-repo/`, so its links start with `/my-repo/`. Tell shipcheck with `--base /my-repo/` and those links are checked against your build folder. Links to other parts of the domain are left alone.
 
 Exit codes: `0` ready, `1` findings at the `--fail-on` level or worse, `2` could not run.
 
@@ -125,6 +128,8 @@ Add it after your build step, before the deploy step:
   with:
     folder: dist
     fail-on: high
+    # base: /my-repo/     only for sites served from a subfolder
+    # ignore: no-sitemap  check ids to skip
 ```
 
 The job fails when something serious is found, and the full report shows on the job's summary page. The action also sets `grade` and `points` outputs.
