@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+import { writeFileSync } from "node:fs";
 import { scan } from "../lib/scan.js";
+import { renderHtml } from "../lib/report.js";
 
 const args = process.argv.slice(2);
 const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
-const valueFlags = new Set(["--fail-on", "--ignore"]);
+const valueFlags = new Set(["--fail-on", "--ignore", "--html"]);
 const target = args.find((a, i) => !a.startsWith("-") && !valueFlags.has(args[i - 1]));
 
 const HELP = `shipcheck: is this website ready to launch?
@@ -15,6 +17,7 @@ Usage
 
 Options
   --json              Print the result as JSON.
+  --html <file>       Also save a shareable HTML report to this file.
   --fail-on <level>   Exit with code 1 at this level or worse: high (default), medium, low, none.
   --ignore <ids>      Comma-separated check ids to skip, such as no-sitemap,source-maps.
   -h, --help          Show this help.
@@ -45,6 +48,20 @@ try {
   process.exit(2);
 }
 
+const htmlFile = value("--html");
+if (args.includes("--html")) {
+  if (!htmlFile || htmlFile.startsWith("-")) {
+    console.error("--html needs a file name, such as --html report.html");
+    process.exit(2);
+  }
+  try {
+    writeFileSync(htmlFile, renderHtml(result));
+  } catch (error) {
+    console.error(`shipcheck: could not write ${htmlFile}: ${error.message}`);
+    process.exit(2);
+  }
+}
+
 if (args.includes("--json")) {
   console.log(JSON.stringify(result, null, 2));
 } else {
@@ -57,6 +74,7 @@ if (args.includes("--json")) {
   }
   const count = (level) => result.findings.filter((f) => f.severity === level).length;
   console.log(result.findings.length ? `  ${count("high")} high, ${count("medium")} medium, ${count("low")} low, ${count("info")} info\n` : "  Nothing to fix.\n");
+  if (htmlFile) console.log(`  Report saved to ${htmlFile}\n`);
 }
 
 const limit = LEVELS.indexOf(failOn);

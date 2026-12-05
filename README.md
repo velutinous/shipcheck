@@ -55,6 +55,18 @@ Sample output:
 
 It runs offline and never sends your files anywhere. When it finds a secret it names the file and the kind of key, never the key itself.
 
+## A report you can share
+
+```bash
+npx github:velutinous/shipcheck ./dist --html report.html
+```
+
+One self-contained file with the verdict, the grade and every fix. Send it to a client, attach it to a ticket, or keep it with the build. It follows the reader's light or dark setting.
+
+<p align="center">
+  <img src="assets/report.png" alt="A shipcheck report: grade F, not ready, with four high findings listed with their fixes" width="640" />
+</p>
+
 ## What it checks
 
 | Area | Check | Level |
@@ -96,6 +108,7 @@ The score starts at 100. Each high finding costs 20, medium 8, low 3. Info costs
 shipcheck <folder> [options]
 
   --json              Print the result as JSON.
+  --html <file>       Also save a shareable HTML report to this file.
   --fail-on <level>   Exit with code 1 at this level or worse: high (default), medium, low, none.
   --ignore <ids>      Comma-separated check ids to skip, such as no-sitemap,source-maps.
 ```
