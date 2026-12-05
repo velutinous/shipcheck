@@ -53,7 +53,7 @@ Sample output:
   2 high, 1 medium, 1 low, 0 info
 ```
 
-It runs offline and never sends your files anywhere. When it finds a secret it names the file and the kind of key, never the key itself.
+It runs offline by default and never sends your files anywhere. When it finds a secret it names the file and the kind of key, never the key itself.
 
 ## A report you can share
 
@@ -72,6 +72,7 @@ One self-contained file with the verdict, the grade and every fix. Send it to a 
 | Area | Check | Level |
 |---|---|---|
 | **Links** | `broken-link` Links, images, scripts and stylesheets that point at files that are not there | high |
+| | `broken-external-link` Links to other websites that are gone. Only with `--external` | medium |
 | | `dead-link` Links with `href="#"` or no address | low |
 | **Secrets** | `leaked-secret` AWS, GitHub, Anthropic, OpenAI, Stripe and Slack keys, and private keys, in any public file | high |
 | | `private-file` `.env`, `.git/`, database dumps, key files and backups in the build | high |
@@ -111,8 +112,11 @@ shipcheck <folder> [options]
   --html <file>       Also save a shareable HTML report to this file.
   --fail-on <level>   Exit with code 1 at this level or worse: high (default), medium, low, none.
   --base <path>       The path the site is served from, when it is not the domain root.
+  --external          Also test links to other websites. Uses the network.
   --ignore <ids>      Comma-separated check ids to skip, such as no-sitemap,source-maps.
 ```
+
+**Links to other websites.** By default shipcheck works offline and only checks links inside your site. Add `--external` and it also visits every outside link. A link is reported as dead only when the page answers 404 or 410, or the domain does not exist. Sites that block automated visitors, rate-limit or answer slowly are listed separately as "could not be confirmed" and never count against your score, so the check does not cry wolf.
 
 **Sites in a subfolder.** A GitHub Pages project site lives at `https://name.github.io/my-repo/`, so its links start with `/my-repo/`. Tell shipcheck with `--base /my-repo/` and those links are checked against your build folder. Links to other parts of the domain are left alone.
 
@@ -130,6 +134,7 @@ Add it after your build step, before the deploy step:
     fail-on: high
     # base: /my-repo/     only for sites served from a subfolder
     # ignore: no-sitemap  check ids to skip
+    # external: true      also test links to other websites
 ```
 
 The job fails when something serious is found, and the full report shows on the job's summary page. The action also sets `grade` and `points` outputs.
@@ -146,7 +151,7 @@ console.log(result.verdict, result.grade, result.findings);
 ## What it is not
 
 - It checks the files in the folder. It does not open a browser, so it cannot see pages or links that only exist after JavaScript runs.
-- It does not test links to other websites. It works offline on purpose.
+- It works offline unless you add `--external`. Without it, links to other websites are not tested.
 - The accessibility checks cover the common, mechanical mistakes. They do not replace testing with a keyboard and a screen reader.
 - The secret scan looks for well-known key formats. A clean result does not prove there are no secrets.
 

@@ -19,6 +19,10 @@ inputs:
     description: The path the site is served from when it is not the domain root, for example /my-repo/ on GitHub Pages.
     default: ""
 
+  external:
+    description: Also test links to other websites. Set to "true" to turn on.
+    default: "false"
+
 outputs:
   grade:
     description: The grade, from A to F.
@@ -37,4 +41,5 @@ runs:
         SHIPCHECK_FAIL_ON: ${{ inputs.fail-on }}
         SHIPCHECK_IGNORE: ${{ inputs.ignore }}
         SHIPCHECK_BASE: ${{ inputs.base }}
+        SHIPCHECK_EXTERNAL: ${{ inputs.external }}
       run: node "$GITHUB_ACTION_PATH/scripts/action.js"

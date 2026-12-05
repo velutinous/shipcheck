@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { writeFileSync } from "node:fs";
-import { scan } from "../lib/scan.js";
+import { scan, scanWithExternal } from "../lib/scan.js";
 import { renderHtml } from "../lib/report.js";
 
 const args = process.argv.slice(2);
@@ -21,6 +21,7 @@ Options
   --fail-on <level>   Exit with code 1 at this level or worse: high (default), medium, low, none.
   --base <path>       The path the site is served from, when it is not the domain root.
                       For https://name.github.io/my-repo/ use --base /my-repo/
+  --external          Also test links to other websites. Uses the network.
   --ignore <ids>      Comma-separated check ids to skip, such as no-sitemap,source-maps.
   -h, --help          Show this help.
 `;
@@ -44,7 +45,8 @@ const GRADE = { A: "1;32", B: "32", C: "33", D: "31", F: "1;31" };
 
 let result;
 try {
-  result = scan(target, { base: value("--base"), ignore: (value("--ignore") || "").split(",").map((s) => s.trim()).filter(Boolean) });
+  const options = { base: value("--base"), ignore: (value("--ignore") || "").split(",").map((s) => s.trim()).filter(Boolean) };
+  result = args.includes("--external") ? await scanWithExternal(target, options) : scan(target, options);
 } catch (error) {
   console.error(`shipcheck: ${error.message}`);
   process.exit(2);
@@ -67,7 +69,7 @@ if (args.includes("--html")) {
 if (args.includes("--json")) {
   console.log(JSON.stringify(result, null, 2));
 } else {
-  console.log(`\n  ${paint("1", result.verdict)}  ${paint("2", `${result.pages} page${result.pages === 1 ? "" : "s"}, ${result.files} files in ${result.folder}`)}`);
+  console.log(`\n  ${paint("1", result.verdict)}  ${paint("2", `${result.pages} page${result.pages === 1 ? "" : "s"}, ${result.files} files in ${result.folder}${result.externalLinks == null ? "" : `, ${result.externalLinks} outside link${result.externalLinks === 1 ? "" : "s"} tested`}`)}`);
   console.log(`  Grade ${paint(GRADE[result.grade], result.grade)}  ${paint("2", `${result.points}/100`)}\n`);
   for (const f of result.findings) {
     console.log(`  ${STYLE[f.severity](f.severity.toUpperCase().padEnd(6))} ${f.title}  ${paint("2", `[${f.id}]`)}`);
