@@ -1,0 +1,146 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runChecks, score, resolveLink } from "../lib/checks.js";
+import { site, page, clean } from "./helpers.js";
+
+const ids = (s, options) => runChecks(s, options).map((f) => f.id);
+const get = (s, id) => runChecks(s).find((f) => f.id === id);
+
+test("a clean site has no findings and is ready to ship", () => {
+  const findings = runChecks(clean());
+  assert.deepEqual(findings, []);
+  assert.deepEqual(score(findings), { points: 100, grade: "A", verdict: "Ready to ship" });
+});
+
+test("link resolution", () => {
+  const s = site({ "index.html": "", "about.html": "", "blog/index.html": "", "blog/post.html": "", "img/a b.png": { size: 1 } });
+  assert.equal(resolveLink(s, "index.html", "about.html"), "about.html");
+  assert.equal(resolveLink(s, "index.html", "/about"), "about.html", "pretty URLs");
+  assert.equal(resolveLink(s, "index.html", "/blog/"), "blog/index.html");
+  assert.equal(resolveLink(s, "index.html", "blog"), "blog/index.html");
+  assert.equal(resolveLink(s, "blog/post.html", "../about.html?x=1#top"), "about.html");
+  assert.equal(resolveLink(s, "blog/post.html", "./index.html"), "blog/index.html");
+  assert.equal(resolveLink(s, "blog/post.html", "/"), "index.html");
+  assert.equal(resolveLink(s, "index.html", "img/a%20b.png"), "img/a b.png");
+  assert.equal(resolveLink(s, "index.html", "#section"), "index.html");
+  assert.equal(resolveLink(s, "index.html", "missing.html"), null);
+  assert.equal(resolveLink(s, "index.html", "../../etc/passwd"), null, "cannot escape the site");
+});
+
+test("broken links and missing files", () => {
+  const s = clean({ "contact.html": page({ title: "Contact", description: "c", body: '<h1>C</h1><a href="/nope">x</a><img src="gone.png" alt="" width="1" height="1"><script src="js/app.js"></script><a href="https://example.com/x">ok</a><a href="mailto:a@b.c">ok</a><a href="tel:123">ok</a>' }) });
+  const f = get(s, "broken-link");
+  assert.equal(f.severity, "high");
+  assert.match(f.title, /^3 broken/);
+  assert.match(f.where, /contact\.html → \/nope/);
+});
+
+test("commented-out markup is ignored", () => {
+  assert.deepEqual(ids(clean({ "x.html": page({ title: "X", description: "x", body: '<h1>X</h1><!-- <a href="/dead">old</a> <img src="old.png"> -->' }) })), []);
+});
+
+test("SEO basics", () => {
+  const s = site({
+    "index.html": page({ title: "Same", description: "" }),
+    "a.html": page({ title: "Same", viewport: false }),
+    "b.html": page({ title: "", head: '<meta name="robots" content="noindex, nofollow">' }),
+    "robots.txt": "User-agent: *\nDisallow: /\n",
+  });
+  const found = ids(s);
+  for (const id of ["no-title", "duplicate-title", "no-description", "no-viewport", "noindex", "robots-block", "no-social-preview", "no-sitemap"]) assert.ok(found.includes(id), id);
+});
+
+test("a normal robots.txt is fine", () => {
+  assert.deepEqual(ids(clean({ "robots.txt": "User-agent: *\nDisallow: /admin/\nSitemap: https://x.test/sitemap.xml\n" })), []);
+});
+
+test("accessibility basics", () => {
+  const s = clean({
+    "form.html": page({ title: "Form", description: "f", lang: "", body: '<h1>A</h1><h1>B</h1><img src="logo.svg" width="1" height="1"><input type="email" placeholder="Email"><input type="hidden" name="t"><button>Go</button>' }),
+    "empty.html": page({ title: "Empty", description: "e", body: "<p>No heading</p>" }),
+  });
+  const found = ids(s);
+  for (const id of ["no-lang", "img-no-alt", "multiple-h1", "no-h1", "input-no-label"]) assert.ok(found.includes(id), id);
+});
+
+test("labelled form fields pass", () => {
+  const body = '<h1>F</h1><label for="e">Email</label><input id="e" type="email"><label>Name <input type="text"></label><input aria-label="Search" type="search"><select title="Country"></select><input type="submit">';
+  assert.deepEqual(ids(clean({ "form.html": page({ title: "Form", description: "f", body }) })), []);
+});
+
+test("decorative images with empty alt pass", () => {
+  assert.deepEqual(ids(clean({ "d.html": page({ title: "D", description: "d", body: '<h1>D</h1><img src="logo.svg" alt="" width="1" height="1">' }) })), []);
+});
+
+test("placeholder text, insecure assets and dead links", () => {
+  const s = clean({ "draft.html": page({ title: "Draft", description: "d", body: '<h1>Draft</h1><p>Lorem ipsum dolor sit amet</p><a href="#">Click</a><script src="http://cdn.test/a.js"></script>' }) });
+  const found = ids(s);
+  for (const id of ["placeholder-text", "insecure-asset", "dead-link"]) assert.ok(found.includes(id), id);
+});
+
+test("TODO inside a script or a word is not placeholder text", () => {
+  const body = "<h1>Our mastodon server</h1><p>See the photodocumentary.</p><script>// TODO: refactor\nconst x = 1;</script>";
+  assert.deepEqual(ids(clean({ "ok.html": page({ title: "Ok", description: "o", body }) })), []);
+});
+
+test("missing favicon and 404 page", () => {
+  const found = ids(site({ "index.html": page() }));
+  assert.ok(found.includes("no-favicon") && found.includes("no-404"));
+});
+
+test("leaked secrets are found and never repeated", () => {
+  const key = "sk_" + "live_" + "4eC39HqLyjWDarjtT1zdp7dc";
+  const f = get(clean({ "assets/app.js": `fetch(u,{headers:{Authorization:"Bearer ${key}"}})` }), "leaked-secret");
+  assert.equal(f.severity, "high");
+  assert.match(f.where, /assets\/app\.js \(Stripe secret key\)/);
+  assert.ok(!JSON.stringify(f).includes(key));
+});
+
+test("publishable keys and placeholders are not secrets", () => {
+  assert.deepEqual(ids(clean({ "app.js": 'const pk = "pk_live_abcdefghijklmnopqrstuvwx"; const k = "sk_test_placeholder"; const a = "AKIA...";' })), []);
+});
+
+test("private files in the output folder", () => {
+  const s = clean({ ".env": "A=1", ".git/HEAD": "ref: refs/heads/main", ".git/config": "[core]", "backup.sql": { size: 10 }, ".DS_Store": { size: 10 }, "app.js.map": "{}" });
+  const f = get(s, "private-file");
+  assert.equal(f.severity, "high");
+  assert.match(f.where, /\.git\//);
+  assert.equal((f.where.match(/\.git\//g) || []).length, 1, "the .git folder is reported once");
+  assert.ok(ids(s).includes("source-maps"));
+  assert.ok(!ids(clean({ ".env.example.txt": "A=", "key-features.html": page({ title: "K", description: "k" }) })).includes("private-file"));
+});
+
+test("heavy files and layout shift", () => {
+  const s = clean({
+    "hero.png": { size: 2 * 1024 * 1024 },
+    "small.png": { size: 1000 },
+    "bundle.js": { size: 900 * 1024, text: "" },
+    "site.css": { size: 300 * 1024, text: "" },
+    "p.html": page({ title: "P", description: "p", head: '<script src="bundle.js"></script>', body: '<h1>P</h1><img src="hero.png" alt="Hero">' }),
+  });
+  const found = runChecks(s);
+  assert.match(found.find((f) => f.id === "heavy-image").where, /hero\.png \(2048 KB\)/);
+  for (const id of ["heavy-script", "heavy-style", "img-no-size", "blocking-script"]) assert.ok(found.some((f) => f.id === id), id);
+});
+
+test("deferred and module scripts do not block", () => {
+  const head = '<script src="logo.svg" defer></script><script type="module" src="logo.svg"></script><script async src="logo.svg"></script>';
+  assert.deepEqual(ids(clean({ "p.html": page({ title: "P", description: "p", head }) })), []);
+});
+
+test("checks can be ignored, and findings are sorted with a fix each", () => {
+  const s = site({ "index.html": page({ lang: "", body: "<p>lorem ipsum</p>" }) });
+  assert.ok(!ids(s, { ignore: ["no-404", "no-favicon"] }).some((id) => id === "no-404" || id === "no-favicon"));
+  const findings = runChecks(s);
+  const rank = { high: 0, medium: 1, low: 2, info: 3 };
+  for (let i = 1; i < findings.length; i++) assert.ok(rank[findings[i - 1].severity] <= rank[findings[i].severity]);
+  for (const f of findings) assert.ok(f.id && f.title && f.where && f.fix);
+});
+
+test("verdicts", () => {
+  const make = (...levels) => levels.map((severity) => ({ severity }));
+  assert.equal(score(make("low", "info")).verdict, "Ready to ship");
+  assert.equal(score(make("medium", "low")).verdict, "Ready after small fixes");
+  assert.equal(score(make("high")).verdict, "Not ready");
+  assert.equal(score(make("high", "high", "high", "high", "high")).grade, "F");
+});

@@ -1,0 +1,13 @@
+{
+  "name": "shipcheck",
+  "version": "1.0.0",
+  "description": "Is this website ready to launch? A pre-launch checker for any static site. Zero dependencies.",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "shipcheck": "bin/shipcheck.js" },
+  "exports": "./lib/scan.js",
+  "files": ["bin", "lib"],
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "repository": "github:velutinous/shipcheck"
+}

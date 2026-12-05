@@ -1,0 +1,36 @@
+name: shipcheck
+description: Check a built website before it goes live. Broken links, missing SEO basics, accessibility gaps, leaked secrets and heavy files.
+author: velutinous
+branding:
+  icon: check-circle
+  color: purple
+
+inputs:
+  folder:
+    description: The build output folder, for example dist or public.
+    required: true
+  fail-on:
+    description: "Fail at this severity or worse: high, medium, low or none."
+    default: high
+  ignore:
+    description: Comma-separated check ids to skip.
+    default: ""
+
+outputs:
+  grade:
+    description: The grade, from A to F.
+    value: ${{ steps.check.outputs.grade }}
+  points:
+    description: The score out of 100.
+    value: ${{ steps.check.outputs.points }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        SHIPCHECK_FOLDER: ${{ inputs.folder }}
+        SHIPCHECK_FAIL_ON: ${{ inputs.fail-on }}
+        SHIPCHECK_IGNORE: ${{ inputs.ignore }}
+      run: node "$GITHUB_ACTION_PATH/scripts/action.js"
